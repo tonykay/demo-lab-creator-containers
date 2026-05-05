@@ -1,0 +1,327 @@
+= Module 3: Managing and sharing images
+:source-highlighter: rouge
+:toc: macro
+:toclevels: 1
+
+include::partial$_attributes.adoc[]
+
+NovaTech's platform team can now build container images, but those images only exist on a single workstation. Your manager's next question: "How do we share these images across the team so everyone is running the same version?" The answer is a container registry.
+
+In this module, you will tag images for a remote registry, push them to NovaTech's Quay instance, pull them back, and use Skopeo to inspect and copy images without downloading full layers.
+
+== Learning objectives
+
+By the end of this module, you will be able to:
+
+* Tag container images with registry-qualified names
+* Log in to a Quay container registry and push images
+* Pull images from a registry and run them on a different machine
+* Use Skopeo to inspect remote images and copy between registries
+
+== Exercise 1: Tag and push to Quay
+
+Before you can share an image, it needs a tag that includes the registry address. This tells Podman where to send the image when you push.
+
+. First, rebuild the NovaTech web portal image from Module 2:
++
+[source,role="execute"]
+----
+cd ~/novatech-web
+----
++
+[source,role="execute"]
+----
+cat > Containerfile << 'EOF'
+FROM registry.access.redhat.com/ubi9/httpd-24
+
+LABEL maintainer="platform-team@novatech.example.com" \
+      version="2.0" \
+      description="NovaTech internal web portal"
+
+COPY src/ /var/www/html/
+
+EXPOSE 8080
+EOF
+----
++
+[source,role="execute"]
+----
+mkdir -p src
+cat > src/index.html << 'EOF'
+<!DOCTYPE html>
+<html>
+<head><title>NovaTech Portal</title></head>
+<body>
+  <h1>NovaTech Internal Portal</h1>
+  <p>Version 2.0 - Shared via Quay registry</p>
+</body>
+</html>
+EOF
+----
++
+[source,role="execute"]
+----
+podman build -t novatech-web:2.0 .
+----
+
+. Tag the image for your Quay registry:
++
+[source,role="execute"]
+----
+podman tag novatech-web:2.0 {quay_console_url}/{quay_user_name}/novatech-web:2.0
+----
++
+A registry-qualified tag has three parts:
++
+* **Registry address**: `{quay_console_url}` (where to push)
+* **Namespace**: `{quay_user_name}` (your account or organization)
+* **Image and tag**: `novatech-web:2.0` (name and version)
+
+. Verify both tags point to the same image:
++
+[source,role="execute"]
+----
+podman images novatech-web
+----
++
+You should see two entries with different names but the same IMAGE ID. Tags are pointers, not copies.
+
+. Log in to the Quay registry:
++
+[source,role="execute"]
+----
+podman login {quay_console_url}
+----
++
+Enter your credentials when prompted:
++
+* **Username**: {quay_user_name}
+* **Password**: {quay_user_password}
++
+Expected output:
++
+----
+Login Succeeded!
+----
+
+. Push the image to Quay:
++
+[source,role="execute"]
+----
+podman push {quay_console_url}/{quay_user_name}/novatech-web:2.0
+----
++
+Podman uploads each layer of the image to the registry. Layers that already exist on the registry are skipped, which makes subsequent pushes faster.
+
+. Open the **Quay Registry** tab in the right panel to verify your image appears in the web interface.
+
+=== Verify
+
+* `podman login` succeeded without errors
+* `podman push` completed and uploaded all layers
+* The image is visible in the Quay web interface under your account
+
+Your image is now available for anyone on the NovaTech team to pull and run.
+
+== Exercise 2: Pull and run from the registry
+
+To prove the registry workflow works end to end, you will delete the local image and pull it back from Quay, simulating what a teammate would do on their own workstation.
+
+. Remove the local copies of the image:
++
+[source,role="execute"]
+----
+podman rm -af
+podman rmi novatech-web:2.0 {quay_console_url}/{quay_user_name}/novatech-web:2.0
+----
+
+. Verify the image is gone locally:
++
+[source,role="execute"]
+----
+podman images novatech-web
+----
++
+The list should be empty.
+
+. Pull the image from Quay:
++
+[source,role="execute"]
+----
+podman pull {quay_console_url}/{quay_user_name}/novatech-web:2.0
+----
+
+. Run the portal from the registry image:
++
+[source,role="execute"]
+----
+podman run -d --name novatech-portal -p 8080:8080 {quay_console_url}/{quay_user_name}/novatech-web:2.0
+----
+
+. Test that the application works:
++
+[source,role="execute"]
+----
+curl http://localhost:8080
+----
++
+You should see the NovaTech portal page, confirming the full push-pull cycle works.
+
+=== Verify
+
+* `podman pull` downloaded the image from Quay
+* `curl http://localhost:8080` returns the NovaTech portal HTML
+* The image came from the registry, not from a local build
+
+This is the core container distribution workflow: build once, push to a registry, pull and run anywhere.
+
+== Exercise 3: Inspect and copy images with Skopeo
+
+Skopeo lets you inspect images on a remote registry without pulling them, and copy images between registries without a local download. This is useful for auditing, mirroring, and CI/CD automation.
+
+. Inspect your image on Quay without pulling it:
++
+[source,role="execute"]
+----
+skopeo inspect docker://{quay_console_url}/{quay_user_name}/novatech-web:2.0
+----
++
+Skopeo returns JSON with the image's labels, architecture, layer digests, and creation date. This is faster than pulling the full image when you just need metadata.
+
+. View a compact summary of the image:
++
+[source,role="execute"]
+----
+skopeo inspect docker://{quay_console_url}/{quay_user_name}/novatech-web:2.0 | python3 -m json.tool | head -20
+----
+
+. Inspect a public image on a different registry to compare:
++
+[source,role="execute"]
+----
+skopeo inspect docker://registry.access.redhat.com/ubi9/ubi-minimal:latest
+----
++
+You can inspect any public image on any registry without authentication.
+
+. List the available tags for an image:
++
+[source,role="execute"]
+----
+skopeo list-tags docker://{quay_console_url}/{quay_user_name}/novatech-web
+----
++
+Expected output:
++
+----
+{
+    "Repository": "{quay_console_url}/{quay_user_name}/novatech-web",
+    "Tags": [
+        "2.0"
+    ]
+}
+----
+
+. Copy the image to a new tag on the same registry, without pulling layers locally:
++
+[source,role="execute"]
+----
+skopeo copy \
+  docker://{quay_console_url}/{quay_user_name}/novatech-web:2.0 \
+  docker://{quay_console_url}/{quay_user_name}/novatech-web:latest
+----
++
+Skopeo copies the image directly between tags on the registry. The layers never touch your local machine, which makes this much faster than a pull-tag-push cycle.
+
+. Verify both tags now exist:
++
+[source,role="execute"]
+----
+skopeo list-tags docker://{quay_console_url}/{quay_user_name}/novatech-web
+----
++
+Expected output:
++
+----
+{
+    "Repository": "{quay_console_url}/{quay_user_name}/novatech-web",
+    "Tags": [
+        "2.0",
+        "latest"
+    ]
+}
+----
+
+=== When to use Skopeo
+
+* **Inspect before pulling**: Check image labels, size, and architecture without downloading layers
+* **Mirror images**: Copy images between registries (for example, from a public registry to an internal one) without a local intermediary
+* **CI/CD promotion**: Copy a tested image from a staging registry to production with a single command
+* **Audit**: List tags and check metadata across multiple registries
+
+=== Verify
+
+* `skopeo inspect` returned image metadata without pulling the image
+* `skopeo copy` created a `latest` tag on Quay
+* `skopeo list-tags` shows both `2.0` and `latest`
+
+== Cleanup
+
+[source,role="execute"]
+----
+podman rm -af
+podman rmi -af
+----
+
+== Troubleshooting
+
+**Issue**: `podman login` fails with "unauthorized"
+
+**Solution**: Double-check your credentials. Copy the username and password from the Workshop details page to avoid typos:
+
+* **Username**: {quay_user_name}
+* **Password**: {quay_user_password}
+
+**Issue**: `podman push` fails with "repository does not exist"
+
+**Solution**: Quay may require the repository to exist before the first push. Log in to the Quay web interface, click **Create New Repository**, name it `novatech-web`, and set visibility to public. Then retry the push.
+
+**Issue**: `skopeo inspect` returns "unauthorized" on your Quay image
+
+**Solution**: Log in with Skopeo: `skopeo login {quay_console_url}` using the same credentials. Skopeo and Podman share authentication if you logged in with Podman first, but some configurations require a separate login.
+
+**Issue**: `skopeo copy` fails with "manifest unknown"
+
+**Solution**: Verify the source tag exists with `skopeo list-tags`. If you cleaned up images from a previous exercise, rebuild and push the image again before copying.
+
+== Learning outcomes
+
+By completing this module, you should now understand:
+
+* ✓ How registry-qualified tags connect local images to remote registries
+* ✓ The push-pull workflow that enables teams to share container images
+* ✓ How Skopeo inspects remote images without downloading layers
+* ✓ How Skopeo copies images between tags and registries server-side
+* ✓ The role of a container registry in a team's development workflow
+
+== Module summary
+
+You tagged an image for NovaTech's Quay registry, pushed it, pulled it back on a clean system, and used Skopeo to inspect and copy images without local downloads.
+
+**What you accomplished:**
+
+* Tagged a local image with a registry-qualified name
+* Pushed the NovaTech portal image to Quay so teammates can access it
+* Pulled and ran the image from the registry, proving the end-to-end workflow
+* Used Skopeo to inspect remote image metadata and copy images between tags
+
+**Key takeaways for NovaTech:**
+
+* A container registry is the central distribution point for all team images
+* The push-pull workflow ensures every environment runs the exact same image
+* Skopeo enables fast image inspection and mirroring without pulling full images
+* Tags like `latest` and version numbers help teams manage image releases
+
+**Next steps:**
+
+In the conclusion, you will review everything you have learned and see how container skills connect to Red Hat OpenShift and Kubernetes for production orchestration.

@@ -5,3 +5,6 @@
 
 * xref:03-module-01-running-containers.adoc[Module 1: Running containers]
 * xref:04-module-02-building-images.adoc[Module 2: Building container images]
+* xref:05-module-03-registries-and-skopeo.adoc[Module 3: Managing and sharing images]
+
+* xref:06-conclusion.adoc[Conclusion and next steps]

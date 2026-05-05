@@ -1,0 +1,98 @@
+= Conclusion and next steps
+
+include::partial$_attributes.adoc[]
+
+Congratulations! You have completed the Introduction to Containers workshop.
+
+== What you have learned
+
+Throughout this workshop, you gained hands-on experience with Red Hat's container toolkit:
+
+* ✅ **Running containers**: Pulled images, ran services, mapped ports, and mounted volumes with Podman
+* ✅ **Building images**: Wrote Containerfiles, applied best practices, and built with both Podman and Buildah
+* ✅ **Sharing images**: Tagged, pushed, and pulled images through a Quay container registry
+* ✅ **Inspecting and copying images**: Used Skopeo to examine remote images and copy between tags without local downloads
+
+You now have the skills to package, distribute, and run containerized applications using Red Hat's container tools on RHEL.
+
+== Key takeaways
+
+. **Containers eliminate environment drift**: The same image runs identically on every machine because it includes the application and all its dependencies. NovaTech's "works on my machine" problems are solved at the packaging level.
+
+. **The build-push-pull workflow is the foundation of modern delivery**: A Containerfile is the source of truth for how an application is packaged. The registry is the distribution point. Every team member pulls the same image.
+
+. **Podman, Buildah, and Skopeo are complementary tools**: Podman runs containers, Buildah builds images (both from Containerfiles and interactively), and Skopeo moves images between registries. Together they cover the full container lifecycle without requiring a daemon or root privileges.
+
+== From containers to OpenShift
+
+Everything you learned in this workshop is directly applicable to Red Hat OpenShift. OpenShift orchestrates the same container images you built today, adding:
+
+* **Scheduling and scaling**: Run containers across a cluster of machines and scale them based on demand
+* **Networking**: Automatic service discovery, load balancing, and ingress routing
+* **Self-healing**: Containers that crash are automatically restarted
+* **CI/CD integration**: Build and deploy pipelines that automate the tag-push-deploy workflow
+* **Security**: Role-based access control, image scanning, and network policies
+
+The container skills you developed in this workshop (writing Containerfiles, building images, pushing to registries) are the same skills you use when deploying to OpenShift. The difference is that OpenShift manages the infrastructure so you can focus on applications.
+
+== Next steps
+
+Ready to continue your journey? Here are some recommended paths:
+
+=== Recommended workshops
+
+* link:https://www.redhat.com/en/interactive-labs/deploy-applications-openshift[Deploy applications on Red Hat OpenShift (interactive lab)^] - Take your container images to a production platform
+* link:https://developers.redhat.com/learn/openshift[OpenShift learning path^] - Guided learning from containers to Kubernetes
+
+=== Documentation and resources
+
+* link:https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/building_running_and_managing_containers/index[RHEL 9: Building, running, and managing containers^] - Complete Podman, Buildah, and Skopeo reference
+* link:https://catalog.redhat.com/software/containers/search[Red Hat Ecosystem Catalog^] - Browse certified container images
+* link:https://www.redhat.com/en/topics/containers[Red Hat containers overview^] - Business and technical context for container adoption
+
+=== Practice projects
+
+. **Containerize a real application**: Take one of NovaTech's internal tools (or one of your own) and write a Containerfile for it. Start with a simple web application and work up to multi-service applications.
+. **Set up a team image pipeline**: Create a shared Quay organization, define tagging conventions (version numbers, `latest`, `staging`, `production`), and practice the push-pull workflow with a colleague.
+. **Explore Podman pods**: Use `podman pod create` to run multiple containers together, similar to how Kubernetes pods work. This bridges the gap between single-container Podman and multi-container orchestration.
+
+=== Get certified
+
+Validate your container and Kubernetes expertise with Red Hat certifications:
+
+* link:https://www.redhat.com/en/services/training/do188-red-hat-openshift-development-i-introduction-containers-kubernetes[DO188: Red Hat OpenShift Development I^] - Introduction to containers and Kubernetes
+* link:https://www.redhat.com/en/services/certification/red-hat-certified-specialist-in-containers[Red Hat Certified Specialist in Containers^] - Validates the skills covered in this workshop and beyond
+
+== References
+
+=== Official documentation
+
+* link:https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/building_running_and_managing_containers/index[RHEL 9: Building, running, and managing containers^] - Podman, Buildah, and Skopeo reference used across all modules
+* link:https://catalog.redhat.com/software/containers/ubi9/httpd-24/6155b5a5d4f7d23e2cf0b34a[UBI 9 httpd-24 container image^] - Base image used in Modules 1 and 2
+
+=== Red Hat resources
+
+* link:https://www.redhat.com/en/topics/containers/what-is-podman[What is Podman?^] - Overview of Podman and daemonless container management
+* link:https://developers.redhat.com/articles/2023/01/18/introduction-buildah[Introduction to Buildah^] - Building container images without a daemon
+* link:https://www.redhat.com/en/topics/containers/what-is-skopeo[What is Skopeo?^] - Remote image inspection and registry operations
+* link:https://www.redhat.com/en/topics/containers[Containers overview^] - Business context for container adoption
+
+=== Community and upstream
+
+* link:https://podman.io[Podman project^] - Upstream documentation and community
+* link:https://buildah.io[Buildah project^] - Upstream documentation and community
+* link:https://github.com/containers/skopeo[Skopeo project^] - Source code and documentation
+
+== Share your feedback
+
+Help us improve this workshop:
+
+* What did you find most valuable?
+* What could be improved?
+* What topics would you like to see covered in a follow-up workshop?
+
+== Thank you!
+
+Thank you for completing this workshop. You started by running your first container and finished by pushing images to a registry and inspecting them with Skopeo. These are the foundational skills for modern application delivery.
+
+Keep building, keep shipping!
