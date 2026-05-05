@@ -1,0 +1,7 @@
+// Shared attributes for Introduction to Containers lab
+:bastion_host: {bastion_public_hostname}
+:ssh_user: {bastion_ssh_user_name}
+:ssh_password: {bastion_ssh_password}
+:quay_url: {quay_console_url}
+:quay_user: {quay_user_name}
+:quay_password: {quay_user_password}

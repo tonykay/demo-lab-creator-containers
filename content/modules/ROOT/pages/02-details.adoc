@@ -1,0 +1,71 @@
+= Workshop details
+:toc:
+:toc-placement: preamble
+:icons: font
+
+include::partial$_attributes.adoc[]
+
+== Timing and schedule
+
+=== Full workshop (90 minutes)
+
+* **Module 1**: Running containers (20 minutes)
+* **Module 2**: Building container images (20 minutes)
+* **Module 3**: Managing and sharing images (15 minutes)
+* **Conclusion**: Recap and next steps (15 minutes)
+* **Buffer time**: 20 minutes for questions and troubleshooting
+
+== Technical requirements
+
+=== Software versions
+
+* Red Hat Enterprise Linux 9
+* Podman 4.x (installed in Module 1)
+* Buildah 1.x (installed in Module 1)
+* Skopeo 1.x (installed in Module 1)
+
+=== Environment access
+
+Participants have access to:
+
+* RHEL 9 virtual machine (provided by the lab environment)
+* Quay container registry with pre-configured account
+* SSH terminal through the Showroom interface
+
+=== What is pre-configured
+
+Your RHEL 9 virtual machine is ready to use. Container tools will be installed as part of Module 1. A Quay registry account has been provisioned for you.
+
+== Environment details
+
+=== Terminal access
+
+The terminal in the right panel connects to your RHEL 9 VM via SSH.
+
+* **Hostname**: {bastion_public_hostname}
+* **Username**: {bastion_ssh_user_name}
+* **Password**: {bastion_ssh_password}
+
+=== Registry access
+
+A Quay container registry is available for pushing and pulling images in Module 3.
+
+* **Quay URL**: {quay_console_url}
+* **Username**: {quay_user_name}
+* **Password**: {quay_user_password}
+
+== Troubleshooting
+
+=== Common setup issues
+
+**Problem**: Terminal tab shows a blank page
+
+-> **Solution**: Refresh the browser tab. If the issue persists, wait 30 seconds and try again. The terminal service may still be starting.
+
+**Problem**: Cannot SSH to the VM
+
+-> **Solution**: Verify you are using the correct credentials from the environment details above. Copy and paste to avoid typos.
+
+**Problem**: `sudo` commands return "permission denied"
+
+-> **Solution**: Your lab user has sudo privileges. If you see this error, verify you are logged in as {bastion_ssh_user_name}.

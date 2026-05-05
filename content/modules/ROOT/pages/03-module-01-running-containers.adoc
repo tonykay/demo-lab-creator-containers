@@ -1,0 +1,363 @@
+= Module 1: Running containers
+:source-highlighter: rouge
+:toc: macro
+:toclevels: 1
+
+include::partial$_attributes.adoc[]
+
+NovaTech's operations team has been deploying applications the traditional way: manually configuring servers and troubleshooting environment differences. Your team lead wants proof that containers can deliver a web application faster and more reliably than the current process.
+
+In this module, you will install the Red Hat container tools, run your first container, and serve a custom web page, all in minutes rather than hours.
+
+== Learning objectives
+
+By the end of this module, you will be able to:
+
+* Install Podman, Buildah, and Skopeo on Red Hat Enterprise Linux
+* Pull container images from a registry and run them locally
+* Map ports to expose container services to the host network
+* Mount host directories as volumes for persistent or custom content
+* Manage the container lifecycle with stop, start, and remove commands
+
+== Exercise 1: Install the container tools
+
+NovaTech's RHEL 9 workstations do not have container tools installed yet. Your first step is to set up Podman, Buildah, and Skopeo so the team can start working with containers.
+
+. Install the container tools package group:
++
+[source,role="execute"]
+----
+sudo dnf install -y container-tools
+----
+
+. Verify that Podman is installed:
++
+[source,role="execute"]
+----
+podman --version
+----
++
+Expected output:
++
+----
+podman version 4.9.4-rhel
+----
+
+. Verify Buildah:
++
+[source,role="execute"]
+----
+buildah --version
+----
+
+. Verify Skopeo:
++
+[source,role="execute"]
+----
+skopeo --version
+----
+
+=== Verify
+
+Confirm all three tools are available:
+
+[source,role="execute"]
+----
+podman --version && buildah --version && skopeo --version
+----
+
+* All three commands return version information without errors
+* Podman version is 4.x or later
+
+These three tools form the core of Red Hat's container toolkit:
+
+* **Podman** runs and manages containers and pods
+* **Buildah** builds container images from scratch or from a Containerfile
+* **Skopeo** inspects and copies images between registries
+
+== Exercise 2: Run your first container
+
+Time to prove that containers work. You will pull a Red Hat Universal Base Image (UBI), run a quick test, and then deploy an Apache HTTP Server, all from the command line.
+
+. Pull the UBI 9 minimal image:
++
+[source,role="execute"]
+----
+podman pull registry.access.redhat.com/ubi9/ubi-minimal
+----
+
+. Run a one-off container to confirm it works:
++
+[source,role="execute"]
+----
+podman run --rm registry.access.redhat.com/ubi9/ubi-minimal cat /etc/redhat-release
+----
++
+Expected output:
++
+----
+Red Hat Enterprise Linux release 9.4 (Plow)
+----
++
+The `--rm` flag removes the container automatically after it exits. This is useful for quick tests where you do not need the container to persist.
+
+. Pull the UBI 9 Apache HTTP Server image:
++
+[source,role="execute"]
+----
+podman pull registry.access.redhat.com/ubi9/httpd-24
+----
+
+. Run the web server container with port mapping:
++
+[source,role="execute"]
+----
+podman run -d --name web-server -p 8080:8080 registry.access.redhat.com/ubi9/httpd-24
+----
++
+The flags:
++
+* `-d` runs the container in the background (detached mode)
+* `--name web-server` gives the container a memorable name instead of a random one
+* `-p 8080:8080` maps port 8080 on the host to port 8080 inside the container
+
+. Check that the container is running:
++
+[source,role="execute"]
+----
+podman ps
+----
++
+Expected output:
++
+----
+CONTAINER ID  IMAGE                                             COMMAND               CREATED        STATUS        PORTS                   NAMES
+a1b2c3d4e5f6  registry.access.redhat.com/ubi9/httpd-24:latest   /usr/bin/run-luftd   5 seconds ago  Up 5 seconds  0.0.0.0:8080->8080/tcp  web-server
+----
+
+. Test the web server:
++
+[source,role="execute"]
+----
+curl -s http://localhost:8080 | head -5
+----
++
+You should see HTML content from the default Apache test page.
+
+. View the container logs:
++
+[source,role="execute"]
+----
+podman logs web-server
+----
+
+=== Verify
+
+* `podman ps` shows the `web-server` container with status `Up`
+* `curl http://localhost:8080` returns HTML content
+* The entire deployment took seconds, not hours
+
+== Exercise 3: Customize with volumes and manage the lifecycle
+
+A running web server is a good start, but NovaTech needs to serve custom content. In this exercise, you will mount a host directory into the container so changes to files on the host appear immediately inside the container. You will also practice the full container lifecycle.
+
+. Create a directory for your web content:
++
+[source,role="execute"]
+----
+mkdir -p ~/web-content
+----
+
+. Create a custom HTML page:
++
+[source,role="execute"]
+----
+cat > ~/web-content/index.html << 'EOF'
+<!DOCTYPE html>
+<html>
+<head><title>NovaTech</title></head>
+<body>
+  <h1>Welcome to NovaTech</h1>
+  <p>This page is served from a container.</p>
+</body>
+</html>
+EOF
+----
+
+. Stop and remove the existing web server:
++
+[source,role="execute"]
+----
+podman stop web-server
+podman rm web-server
+----
+
+. Run a new container with the volume mount:
++
+[source,role="execute"]
+----
+podman run -d --name web-server \
+  -p 8080:8080 \
+  -v ~/web-content:/var/www/html:Z \
+  registry.access.redhat.com/ubi9/httpd-24
+----
++
+The `-v` flag maps `~/web-content` on the host to `/var/www/html` inside the container. The `:Z` suffix sets the correct SELinux label so the container process can read the files.
+
+. Verify your custom page is being served:
++
+[source,role="execute"]
+----
+curl http://localhost:8080
+----
++
+Expected output:
++
+----
+<!DOCTYPE html>
+<html>
+<head><title>NovaTech</title></head>
+<body>
+  <h1>Welcome to NovaTech</h1>
+  <p>This page is served from a container.</p>
+</body>
+</html>
+----
+
+. Update the page on the host and see the change immediately:
++
+[source,role="execute"]
+----
+cat > ~/web-content/index.html << 'EOF'
+<!DOCTYPE html>
+<html>
+<head><title>NovaTech - Updated</title></head>
+<body>
+  <h1>Welcome to NovaTech</h1>
+  <p>Content updated without restarting the container.</p>
+</body>
+</html>
+EOF
+----
++
+[source,role="execute"]
+----
+curl http://localhost:8080
+----
++
+The updated content appears without restarting or rebuilding anything.
+
+. Practice stopping and restarting a container:
++
+[source,role="execute"]
+----
+podman stop web-server
+----
++
+[source,role="execute"]
+----
+podman start web-server
+----
++
+[source,role="execute"]
+----
+curl http://localhost:8080
+----
++
+The container restarts with the same configuration, port mappings, and volume mounts intact.
+
+. Inspect the container for detailed information:
++
+[source,role="execute"]
+----
+podman inspect web-server --format '{{.Name}} - {{.State.Status}}'
+----
+
+. View all containers, including stopped ones:
++
+[source,role="execute"]
+----
+podman ps -a
+----
++
+The `-a` flag shows all containers regardless of state.
+
+. Clean up when you are done:
++
+[source,role="execute"]
+----
+podman stop web-server
+podman rm web-server
+----
++
+[source,role="execute"]
+----
+podman ps -a
+----
++
+Your container list should now be empty.
+
+=== Verify
+
+* Custom HTML content appears when you curl the container
+* File changes on the host reflect inside the container without a restart
+* `podman stop` and `podman start` preserve container configuration
+* `podman ps -a` shows no remaining containers after cleanup
+
+== Troubleshooting
+
+**Issue**: `podman: command not found`
+
+**Solution**: Run `sudo dnf install -y container-tools` and try again.
+
+**Issue**: `curl: (7) Failed to connect to localhost port 8080`
+
+**Solution**: Check that the container is running with `podman ps`. If no container is listed, start it with `podman start web-server`. If the container does not exist, re-run the `podman run` command from the exercise.
+
+**Issue**: Permission denied when mounting a volume
+
+**Solution**: Add the `:Z` suffix to the volume mount to set the correct SELinux context: `-v ~/web-content:/var/www/html:Z`
+
+**Issue**: Port 8080 is already in use
+
+**Solution**: Check what is using the port:
+
+[source,role="execute"]
+----
+ss -tulnp | grep 8080
+----
+
+Stop that process or choose a different host port, for example `-p 9090:8080`.
+
+== Learning outcomes
+
+By completing this module, you should now understand:
+
+* ✓ How to install and verify the Red Hat container tool suite on RHEL 9
+* ✓ The difference between running a one-off container and a persistent background service
+* ✓ How port mapping connects host network ports to container services
+* ✓ How volume mounts let containers serve content from the host filesystem
+* ✓ The container lifecycle: create, start, stop, restart, and remove
+
+== Module summary
+
+You installed Podman, Buildah, and Skopeo, ran a web server in a container, exposed it on a port, and served custom content through a volume mount.
+
+**What you accomplished:**
+
+* Installed the Red Hat container toolkit in a single command
+* Ran a web server in seconds using a pre-built container image
+* Mapped a host port so external clients can reach the containerized service
+* Mounted a host directory to serve custom content without rebuilding the image
+* Managed the full container lifecycle from the command line
+
+**Key takeaways for NovaTech:**
+
+* Container deployments take seconds instead of hours
+* Environment consistency is built in because the image includes everything the application needs
+* Volume mounts let you change content without rebuilding images
+* The container lifecycle is simple and repeatable
+
+**Next steps:**
+
+In Module 2, you will build your own container image using a Containerfile so NovaTech can package custom applications for consistent deployment across environments.

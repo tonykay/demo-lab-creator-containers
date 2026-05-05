@@ -1,0 +1,88 @@
+= Workshop overview
+:toc:
+:toc-placement: preamble
+:icons: font
+
+include::partial$_attributes.adoc[]
+
+== Your role and mission
+
+You are a member of the platform team at NovaTech, a growing technology company. Your team has been deploying applications the traditional way: installing RPMs directly on servers, configuring services by hand, and troubleshooting environment differences between development, staging, and production.
+
+As the company scales, these manual processes are creating bottlenecks. Your manager has asked you to evaluate container technology: "We keep hearing that containers can solve our deployment headaches. I need someone to learn the tools, try them out, and tell me if this is worth pursuing."
+
+**Your assignment**: Learn Podman, Buildah, and Skopeo on your RHEL 9 workstation and demonstrate that containers can make NovaTech's deployments faster and more reliable.
+
+**The objective**: By the end of this workshop, you will have hands-on experience running, building, and distributing container images using Red Hat's container tools.
+
+== Success criteria
+
+By the end of this workshop, you will have practical container skills to address NovaTech's deployment challenges:
+
+* Run containerized applications from pre-built images -> deploy in seconds instead of hours
+* Build custom container images for NovaTech's applications -> consistent packaging across environments
+* Push and pull images to a container registry -> share images across teams and environments
+* Understand how container skills translate to Red Hat OpenShift -> a clear path from workstation to production
+
+**Technical outcome**: Hands-on experience with the full container workflow, from running containers to building and distributing images.
+
+**Business benefit**: A clear understanding of whether containers can reduce NovaTech's deployment time and improve consistency.
+
+== Target audience
+
+This workshop is designed for:
+
+* System administrators managing application deployments
+* Developers who want to package and ship applications consistently
+* Platform engineers evaluating container adoption
+* IT professionals new to container technology
+
+== Prerequisites
+
+You should have:
+
+* Basic Linux command-line experience
+* Familiarity with web server concepts
+* No prior container experience is required
+
+== NovaTech's deployment challenges
+
+**The situation**: NovaTech's operations team spends too much time on manual deployments. Applications that work in development frequently break in production because of environment differences.
+
+**Current challenges**:
+
+* **Slow provisioning**: Setting up a new application server takes days of manual configuration
+* **Environment drift**: Development, staging, and production environments slowly diverge, causing hard-to-diagnose bugs
+* **Manual processes**: Each deployment requires a checklist of manual steps, and mistakes are common
+* **Difficult rollbacks**: When a deployment fails, rolling back means repeating the manual process in reverse
+
+**The opportunity**: Container technology packages applications with all their dependencies, eliminating environment differences and enabling deployments in seconds.
+
+== Your vision of success
+
+If containers prove effective for NovaTech, the improvements could be significant:
+
+**Immediate improvements**:
+
+* **Faster deployments**: Package once, deploy anywhere in seconds
+* **Consistent environments**: The same container image runs identically on every machine
+
+**Strategic benefits**:
+
+* **Team velocity**: Developers and operations share a common deployment unit
+* **Scalability path**: Container skills transfer directly to Kubernetes and Red Hat OpenShift
+* **Reduced risk**: Rollbacks become as simple as running the previous image version
+
+== Common questions
+
+**"Do I need to know Docker first?"**
+-> No. Podman is Docker-compatible and uses the same command patterns. If you have Docker experience it will transfer, but this workshop assumes no prior container experience.
+
+**"Will this work on my RHEL workstation?"**
+-> Yes. Podman runs containers without a daemon and without root privileges on RHEL 9. Module 1 starts with installation.
+
+**"How do containers relate to Red Hat OpenShift?"**
+-> Containers are the building blocks that OpenShift orchestrates at scale. The conclusion module connects your new container skills to the larger OpenShift picture.
+
+**"What is the difference between Podman, Buildah, and Skopeo?"**
+-> Podman runs containers, Buildah builds images, and Skopeo moves images between registries. You will use all three in this workshop.
