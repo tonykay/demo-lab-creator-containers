@@ -1,0 +1,397 @@
+= Module 2: Building container images
+:source-highlighter: rouge
+:toc: macro
+:toclevels: 1
+
+include::partial$_attributes.adoc[]
+
+In Module 1, you proved that containers can deploy a web server in seconds using a pre-built image. Now NovaTech needs to go further: package the team's own applications as container images so they can be deployed just as quickly. Your manager asks, "Can we containerize our internal web portal so any team member can run it without a setup guide?"
+
+In this module, you will write Containerfiles, build custom images with Podman and Buildah, and apply best practices that keep images small, secure, and cache-friendly.
+
+== Learning objectives
+
+By the end of this module, you will be able to:
+
+* Write a Containerfile using core instructions: FROM, COPY, RUN, EXPOSE, and CMD
+* Build container images with `podman build` and `buildah bud`
+* Apply layer ordering and caching best practices to speed up rebuilds
+* Use labels and `.containerignore` to keep images clean and well-documented
+
+== Exercise 1: Build a custom web server image
+
+NovaTech's web portal is a set of static HTML files. You will package them into a container image so anyone on the team can run the portal with a single command.
+
+. Create a project directory:
++
+[source,role="execute"]
+----
+mkdir -p ~/novatech-web && cd ~/novatech-web
+----
+
+. Create the application files:
++
+[source,role="execute"]
+----
+mkdir -p src
+cat > src/index.html << 'EOF'
+<!DOCTYPE html>
+<html>
+<head>
+  <title>NovaTech Portal</title>
+  <style>
+    body { font-family: sans-serif; margin: 40px; background: #f5f5f5; }
+    h1 { color: #c00; }
+    .info { background: white; padding: 20px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>NovaTech Internal Portal</h1>
+  <div class="info">
+    <p>Version 1.0 - Served from a container</p>
+    <p>Built by the NovaTech platform team.</p>
+  </div>
+</body>
+</html>
+EOF
+----
+
+. Write your first Containerfile:
++
+[source,role="execute"]
+----
+cat > Containerfile << 'EOF'
+FROM registry.access.redhat.com/ubi9/httpd-24
+
+COPY src/ /var/www/html/
+
+EXPOSE 8080
+EOF
+----
++
+This Containerfile does three things:
++
+* **FROM** sets the base image: a Red Hat UBI 9 Apache HTTP Server
+* **COPY** adds your HTML files into the image's web root
+* **EXPOSE** documents which port the application listens on
+
+. Build the image:
++
+[source,role="execute"]
+----
+podman build -t novatech-web:1.0 .
+----
++
+The `-t` flag tags the image with a name and version. The `.` tells Podman to use the current directory as the build context.
++
+Expected output (final lines):
++
+----
+STEP 1/3: FROM registry.access.redhat.com/ubi9/httpd-24
+STEP 2/3: COPY src/ /var/www/html/
+STEP 3/3: EXPOSE 8080
+COMMIT novatech-web:1.0
+Successfully tagged localhost/novatech-web:1.0
+----
+
+. Verify the image was created:
++
+[source,role="execute"]
+----
+podman images novatech-web
+----
++
+Expected output:
++
+----
+REPOSITORY                TAG     IMAGE ID      CREATED        SIZE
+localhost/novatech-web    1.0     abcdef123456  5 seconds ago  462 MB
+----
+
+. Run a container from your custom image:
++
+[source,role="execute"]
+----
+podman run -d --name novatech-portal -p 8080:8080 novatech-web:1.0
+----
+
+. Test the portal:
++
+[source,role="execute"]
+----
+curl http://localhost:8080
+----
++
+You should see the NovaTech portal HTML, including "Version 1.0 - Served from a container."
+
+=== Verify
+
+* `podman images` lists `novatech-web` with tag `1.0`
+* `podman ps` shows the `novatech-portal` container running
+* `curl http://localhost:8080` returns the NovaTech portal page
+
+You just packaged an application into a portable, self-contained image. Any team member with Podman can now run the portal without reading a setup guide.
+
+== Exercise 2: Containerfile best practices
+
+NovaTech's applications will grow beyond simple HTML. In this exercise, you will write a more complete Containerfile that follows production best practices, then see how layer ordering affects build speed.
+
+. Stop and remove the running container:
++
+[source,role="execute"]
+----
+podman stop novatech-portal && podman rm novatech-portal
+----
+
+. Create an improved Containerfile with metadata and structure:
++
+[source,role="execute"]
+----
+cat > Containerfile << 'EOF'
+FROM registry.access.redhat.com/ubi9/httpd-24
+
+LABEL maintainer="platform-team@novatech.example.com" \
+      version="2.0" \
+      description="NovaTech internal web portal"
+
+COPY src/ /var/www/html/
+
+EXPOSE 8080
+EOF
+----
++
+The **LABEL** instruction adds metadata to the image. This helps your team identify who maintains an image, what version it is, and what it does.
+
+. Create a `.containerignore` file to exclude unnecessary files from the build context:
++
+[source,role="execute"]
+----
+cat > .containerignore << 'EOF'
+.git
+*.md
+*.log
+.containerignore
+EOF
+----
++
+This works like `.gitignore` for builds. Files listed here are not sent to the build engine, which keeps builds fast and prevents secrets or large files from leaking into the image.
+
+. Build version 2.0:
++
+[source,role="execute"]
+----
+podman build -t novatech-web:2.0 .
+----
+
+. Verify the labels are stored in the image:
++
+[source,role="execute"]
+----
+podman inspect novatech-web:2.0 --format '{{index .Config.Labels "maintainer"}} | {{index .Config.Labels "version"}}'
+----
++
+Expected output:
++
+----
+platform-team@novatech.example.com | 2.0
+----
+
+. Now see how layer caching speeds up rebuilds. Update only the HTML:
++
+[source,role="execute"]
+----
+cat > src/index.html << 'EOF'
+<!DOCTYPE html>
+<html>
+<head>
+  <title>NovaTech Portal</title>
+  <style>
+    body { font-family: sans-serif; margin: 40px; background: #f5f5f5; }
+    h1 { color: #c00; }
+    .info { background: white; padding: 20px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>NovaTech Internal Portal</h1>
+  <div class="info">
+    <p>Version 2.1 - Updated content, same base image</p>
+    <p>Built by the NovaTech platform team.</p>
+  </div>
+</body>
+</html>
+EOF
+----
+
+. Rebuild and watch the cache in action:
++
+[source,role="execute"]
+----
+podman build -t novatech-web:2.1 .
+----
++
+Notice that the `FROM` and `LABEL` steps show `CACHED` in the output. Podman only rebuilds from the first changed layer (the `COPY` step) onward. This is why layer ordering matters:
++
+* Put instructions that change rarely (base image, dependencies) near the top
+* Put instructions that change often (application code) near the bottom
+
+. Compare your image versions:
++
+[source,role="execute"]
+----
+podman images novatech-web
+----
++
+All versions share the same base layers, so they consume less disk space than three separate installations would.
+
+=== Verify
+
+* `podman inspect` returns the correct label values
+* Rebuilding after a content-only change shows `CACHED` steps for the base image and labels
+* `.containerignore` keeps the build context small
+
+== Exercise 3: Building with Buildah
+
+Podman uses Buildah under the hood for image builds, but Buildah can also be used directly. This gives you scripting capabilities that are useful for CI/CD pipelines and automation.
+
+. Build the same image using `buildah bud` (Build Using Dockerfile):
++
+[source,role="execute"]
+----
+buildah bud -t novatech-web:buildah .
+----
++
+The `bud` command reads a Containerfile and builds an image, just like `podman build`. The output format is slightly different but the result is identical.
+
+. Verify the Buildah-built image alongside the Podman-built ones:
++
+[source,role="execute"]
+----
+podman images novatech-web
+----
++
+Both tools produce images in the same format. You can build with either and run with Podman.
+
+. Now try Buildah's interactive approach, which builds an image step by step without a Containerfile:
++
+[source,role="execute"]
+----
+container=$(buildah from registry.access.redhat.com/ubi9/httpd-24)
+----
+
+. Copy files into the working container:
++
+[source,role="execute"]
+----
+buildah copy $container src/ /var/www/html/
+----
+
+. Add a label:
++
+[source,role="execute"]
+----
+buildah config --label maintainer="platform-team@novatech.example.com" $container
+----
+
+. Set the exposed port:
++
+[source,role="execute"]
+----
+buildah config --port 8080 $container
+----
+
+. Commit the working container as a finished image:
++
+[source,role="execute"]
+----
+buildah commit $container novatech-web:scripted
+----
+
+. Verify the new image:
++
+[source,role="execute"]
+----
+podman images novatech-web
+----
+
+. Clean up the Buildah working container:
++
+[source,role="execute"]
+----
+buildah rm $container
+----
+
+=== When to use each approach
+
+* **Containerfile + `podman build`**: Best for most use cases. Declarative, version-controlled, easy to review.
+* **Containerfile + `buildah bud`**: Same as above, useful in CI/CD scripts where you want explicit Buildah control.
+* **`buildah from/copy/commit`**: Best for automation scripts, dynamic builds, or situations where a static Containerfile is not flexible enough.
+
+=== Verify
+
+* `podman images novatech-web` shows images built by both Podman and Buildah
+* The scripted Buildah build produced a working image with labels and the correct content
+
+== Cleanup
+
+Remove all containers and images from this module:
+
+[source,role="execute"]
+----
+podman rm -af
+podman rmi novatech-web:1.0 novatech-web:2.0 novatech-web:2.1 novatech-web:buildah novatech-web:scripted 2>/dev/null
+----
+
+== Troubleshooting
+
+**Issue**: `podman build` fails with "no such file or directory"
+
+**Solution**: Make sure you are in the `~/novatech-web` directory and that your `src/` folder and `Containerfile` exist:
+
+[source,role="execute"]
+----
+ls -la ~/novatech-web/
+----
+
+**Issue**: `COPY failed: file not found in build context`
+
+**Solution**: The file path in the COPY instruction is relative to the build context (the `.` in `podman build .`). Verify the file exists in the build context directory and is not excluded by `.containerignore`.
+
+**Issue**: Cached layers are not being used on rebuild
+
+**Solution**: Layer caching only works when instructions above the changed line are identical. If you modified the `FROM` or `LABEL` lines, all subsequent layers rebuild. Keep frequently changing instructions at the bottom of the Containerfile.
+
+**Issue**: `buildah from` returns "unable to pull image"
+
+**Solution**: Verify registry access: `podman pull registry.access.redhat.com/ubi9/httpd-24`. If the pull works with Podman, it will work with Buildah since they share the same image store.
+
+== Learning outcomes
+
+By completing this module, you should now understand:
+
+* ✓ How a Containerfile describes the contents and configuration of a container image
+* ✓ The purpose of core instructions: FROM, COPY, RUN, LABEL, EXPOSE, and CMD
+* ✓ How layer caching works and why instruction ordering matters for build speed
+* ✓ The difference between building with `podman build`, `buildah bud`, and interactive Buildah commands
+* ✓ How `.containerignore` keeps build contexts clean and secure
+
+== Module summary
+
+You wrote Containerfiles, built custom images with both Podman and Buildah, and applied best practices that make builds faster and images more maintainable.
+
+**What you accomplished:**
+
+* Created a Containerfile from scratch to package NovaTech's web portal
+* Added metadata with LABEL and excluded files with `.containerignore`
+* Observed layer caching in action when rebuilding after content changes
+* Built equivalent images using Podman, `buildah bud`, and interactive Buildah commands
+
+**Key takeaways for NovaTech:**
+
+* A Containerfile is the single source of truth for how an application is packaged
+* Layer ordering directly impacts rebuild speed during development
+* Labels provide traceability, connecting images back to teams and versions
+* Buildah enables scripted image builds for CI/CD automation
+
+**Next steps:**
+
+In Module 3, you will push your images to NovaTech's Quay registry so other team members can pull and run them, and you will use Skopeo to inspect and copy images between registries.

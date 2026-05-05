@@ -4,3 +4,4 @@
 * xref:02-details.adoc[Workshop details]
 
 * xref:03-module-01-running-containers.adoc[Module 1: Running containers]
+* xref:04-module-02-building-images.adoc[Module 2: Building container images]
